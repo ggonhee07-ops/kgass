@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>K-GASS | 데이터로 연결하는 가스 인프라 안전대응</title>
+
+<!-- 웹폰트 및 지도 라이브러리 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+
+<style>
+/* =========================================================
+   K-GASS DESIGN SYSTEM
+========================================================= */
+:root{
+    --primary:#073B66;
+    --primary-dark:#052B4B;
+    --secondary:#008CC9;
+    --cyan:#14B8D4;
+
+    --bg:#F3F6F9;
+    --panel:#FFFFFF;
+    --line:#E2E8F0;
+
+    --text:#172B3A;
+    --muted:#64748B;
+
+    --red:#DC2626;
+    --red-light:#FEE2E2;
+
+    --orange:#F59E0B;
+    --orange-light:#FEF3C7;
+
+    --green:#10B981;
+    --green-light:#D1FAE5;
+
+    --blue-light:#E0F2FE;
+
+    --shadow: 0 4px 16px rgba(23,43,61,.07);
+    --shadow-hover: 0 12px 32px rgba(23,43,61,.14);
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html, body{ width:100%; height:100%; }
+body{ background:var(--bg); color:var(--text); font-family:'Noto Sans KR', sans-serif; font-size:13px; overflow:hidden; }
+button{ font-family:inherit; }
+
+button:focus-visible, .nav-item:focus-visible, input:focus-visible, .step-pill:focus-visible, .compact-item:focus-visible {
+    outline: 2px solid var(--secondary); outline-offset: 2px; border-radius: inherit;
+}
+::-webkit-scrollbar{ width:7px; height:7px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:#CBD5E1; border-radius:5px; }
+
+/* 애니메이션 */
+@keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.35} }
+@keyframes fade{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+@keyframes pulseGlow { 0% { box-shadow: 0 0 0 0 rgba(0,140,201, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(0,140,201, 0); } 100% { box-shadow: 0 0 0 0 rgba(0,140,201, 0); } }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(0,0,0,0.1); border-radius: 50%; border-top-color: var(--secondary); animation: spin 1s ease-in-out infinite; vertical-align: middle; margin-right: 8px; }
+
+/* =========================================================
+   LOGIN SCREEN
+========================================================= */
+.login-screen { position: fixed; inset: 0; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); display: flex; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.5s ease; }
+.login-box { background: #fff; padding: 50px 45px; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 100%; max-width: 400px; text-align: center; }
+.login-logo { font-size: 34px; font-weight: 900; color: var(--primary); letter-spacing: -1.5px; margin-bottom: 8px; }
+.login-desc { font-size: 11px; color: var(--muted); margin-bottom: 35px; }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login-form input { width: 100%; padding: 15px 16px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; outline: none; transition: 0.2s; background: #FAFAFA; }
+.login-form input:focus { border-color: var(--secondary); background: #fff; box-shadow: 0 0 0 3px var(--blue-light); }
+.login-btn { width: 100%; padding: 16px; font-size: 13px; margin-top: 10px; }
+.login-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+.login-error { color: var(--red); font-size: 11px; margin-top: 12px; display: none; font-weight: 600; }
+
+/* APP SHELL */
+.app{ display:none; width:100%; height:100vh; }
+
+/* SIDEBAR & BACKDROP */
+.sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); z-index: 999; }
+.sidebar-backdrop.show { display: block; }
+.sidebar{ width:265px; flex:none; display:flex; flex-direction:column; background: linear-gradient(180deg, var(--primary), var(--primary-dark)); color:#fff; box-shadow: 4px 0 20px rgba(0,0,0,.15); z-index:1000; transition: transform 0.3s ease; }
+.brand{ padding:28px 22px 24px; border-bottom: 1px solid rgba(255,255,255,.10); }
+.brand-logo{ font-size:30px; line-height:1; font-weight:900; letter-spacing:-1.5px; }
+.brand-title{ margin-top:10px; font-size:12px; line-height:1.55; font-weight:600; color:#D9EEF9; }
+.brand-description{ margin-top:8px; color:#8FC4DE; font-size:9.5px; line-height:1.5; }
+
+.nav{ flex:1; padding:18px 12px; display:flex; flex-direction:column; gap:6px; overflow-y: auto; }
+.nav-item{ width:100%; display:flex; align-items:center; gap:12px; padding:14px 15px; border:0; border-radius:9px; background:transparent; color:#DCEAF2; text-align:left; cursor:pointer; transition:.2s; }
+.nav-item:hover{ background:rgba(255,255,255,.08); }
+.nav-item.active{ background: linear-gradient(90deg, var(--secondary), #087EAE); color:#fff; box-shadow: 0 6px 14px rgba(0,0,0,.16); }
+.nav-icon{ width:32px; height:32px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:8px; background:rgba(255,255,255,.08); font-size:14px; font-weight:900; }
+.nav-item.active .nav-icon{ background:rgba(255,255,255,.2); }
+.nav-main{ display:block; font-size:12.5px; font-weight:800; }
+.nav-sub{ display:block; margin-top:3px; color:rgba(255,255,255,.75); font-size:9.5px; font-weight:400; }
+.nav-item.active .nav-sub{ color:rgba(255,255,255,.9); }
+
+.api-status{ margin:14px; padding:16px; border-radius:10px; background: rgba(0,0,0,.2); }
+.api-status-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:10.5px; font-weight:800; }
+.api-refresh{ border:0; background:transparent; color:#fff; cursor:pointer; font-size:16px; transition: transform 0.3s ease; }
+.api-refresh:hover { transform: rotate(180deg); }
+.api-row{ display:flex; align-items:center; justify-content:space-between; padding:7px 0; font-size:9.5px; color:#D8E7EF; }
+.api-state{ color:#91CBE4; font-weight:700; display:flex; align-items:center; gap:5px; }
+.ping-text{ font-size:7.5px; color:var(--muted); opacity:0.75; }
+.status-dot{ width:7.5px; height:7.5px; display:inline-block; margin-right:6px; border-radius:50%; background:var(--green); box-shadow: 0 0 6px var(--green); animation:blink 2s infinite; }
+
+/* MAIN LAYOUT & HEADER */
+.main{ flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+.header{ height:72px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:0 32px; background:#fff; border-bottom:1px solid var(--line); }
+.header-left { display: flex; align-items: center; gap: 15px; }
+.mobile-menu-btn { display: none; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 16px; cursor: pointer; }
+.header-left h1{ font-size:19px; font-weight:900; letter-spacing:-.5px; }
+.header-left p{ margin-top:3px; color:var(--muted); font-size:10.5px; }
+.header-right{ display:flex; align-items:center; gap:11px; }
+.sync-time{ color:var(--muted); font-size:9.5px; }
+.btn{ border:1px solid var(--line); background:#fff; color:var(--text); padding:9px 14px; border-radius:7px; font-size:10.5px; font-weight:700; cursor:pointer; transition:.2s; }
+.btn:hover{ box-shadow:var(--shadow); background:#f8fafc; }
+.btn-primary{ border-color:var(--primary); background:var(--primary); color:#fff; }
+.btn-primary:hover{ background:var(--primary-dark); }
+.btn-danger{ border-color:#FCA5A5; background:var(--red-light); color:#B91C1C; }
+.btn-danger:hover { background:#FEE2E2; }
+
+/* CONTENT & VIEWS */
+.content{ flex:1; overflow-y:auto; padding:28px 32px 40px; scroll-behavior: smooth; }
+.view{ display:none; animation:fade .25s ease; }
+.view.active{ display:block; }
+
+/* DASHBOARD INTRO & CARDS */
+.dashboard-intro{ display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:20px; }
+.eyebrow{ color:var(--secondary); font-size:9.5px; font-weight:900; letter-spacing:1.2px; margin-bottom:6px; }
+.dashboard-intro h2{ font-size:25px; line-height:1.35; letter-spacing:-1px; }
+.dashboard-intro h2 strong{ color:var(--secondary); }
+.dashboard-intro p{ margin-top:6px; color:var(--muted); font-size:11px; }
+.data-update{ text-align:right; color:var(--muted); font-size:9.5px; }
+.data-update strong{ display:block; margin-top:4px; color:var(--text); font-size:11px; }
+
+.decision-grid{ display:grid; grid-template-columns: repeat(4,1fr); gap:14px; margin-bottom:16px; }
+.decision-card{ position:relative; min-height:190px; padding:18px; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; box-shadow:var(--shadow); cursor:pointer; transition:.2s; }
+.decision-card:hover{ transform:translateY(-3px); box-shadow:var(--shadow-hover); }
+.decision-card.critical{ border-top:4px solid var(--red); }
+.decision-card.excavation{ border-top:4px solid var(--orange); }
+.decision-card.ai{ border-top:4px solid var(--secondary); }
+.decision-card.total{ border-top:4px solid var(--green); cursor:default; }
+.decision-head{ display:flex; align-items:center; justify-content:space-between; }
+.decision-label{ color:var(--muted); font-size:8.5px; font-weight:900; letter-spacing:.5px; }
+.decision-symbol{ width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#F1F5F9; font-size:11.5px; font-weight:900; }
+.critical .decision-symbol{ color:var(--red); background:var(--red-light); }
+.excavation .decision-symbol{ color:#B45309; background:var(--orange-light); }
+.ai .decision-symbol{ color:var(--secondary); background:var(--blue-light); }
+.total .decision-symbol{ color:#047857; background:var(--green-light); }
+.decision-title{ margin-top:14px; font-size:11.5px; font-weight:800; }
+.decision-number{ margin-top:4px; font-size:38px; line-height:1.15; font-weight:900; letter-spacing:-1px; }
+.critical .decision-number{ color:var(--red); }
+.excavation .decision-number{ color:var(--orange); }
+.ai .decision-number{ color:var(--secondary); }
+.decision-unit{ font-size:11.5px; font-weight:700; }
+.decision-desc{ margin-top:4px; margin-bottom:16px; color:var(--muted); font-size:8.5px; }
+.decision-target{ margin-top:auto; padding-top:10px; border-top:1px solid var(--line); }
+.decision-target span{ color:var(--muted); font-size:8.5px; }
+.decision-target b{ display:block; margin-top:3px; font-size:10.5px; }
+.decision-target em{ display:block; margin-top:2px; color:var(--red); font-size:8.5px; font-style:normal; font-weight:800; }
+.excavation .decision-target em{ color:#B45309; }
+.ai .decision-target em{ color:var(--secondary); }
+
+.total-numbers{ display:flex; gap:16px; margin-top:16px; }
+.total-number b{ display:block; font-size:19px; }
+.total-number span{ display:block; margin-top:2px; color:var(--muted); font-size:8.5px; }
+.total-number.a b{ color:var(--red); }
+.total-number.b b{ color:var(--orange); }
+.total-number.c b{ color:var(--secondary); }
+
+.trend-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 8px; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 6px; vertical-align: middle; }
+.trend-up { background: var(--red-light); color: var(--red); }
+.trend-down { background: var(--green-light); color: var(--green); }
+
+.action{ display:flex; align-items:center; gap:16px; margin-bottom:16px; padding:18px 20px; border:1px solid #BAE6FD; border-radius:12px; background: linear-gradient(90deg, #F0F9FF, #FFFFFF); box-shadow:var(--shadow); }
+.action-icon{ width:46px; height:46px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--blue-light); color:var(--secondary); font-size:20px; font-weight:900; }
+.action-body{ flex:1; }
+.action-label{ color:var(--secondary); font-size:8.5px; font-weight:900; letter-spacing:1px; }
+.action-title{ margin-top:4px; font-size:13.5px; font-weight:800; }
+.action-title strong{ color:var(--primary); }
+.action-desc{ margin-top:4px; color:var(--muted); font-size:9.5px; }
+.action-buttons{ display:flex; gap:8px; }
+
+.dashboard-grid{ display:grid; grid-template-columns: minmax(0,1.55fr) minmax(340px,.9fr); gap:16px; margin-bottom:16px; }
+.panel{ background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; display:flex; flex-direction:column; }
+.panel-header{ min-height:56px; display:flex; align-items:center; justify-content:space-between; padding:13px 18px; border-bottom:1px solid var(--line); background:#fff; }
+.panel-title{ font-size:11.5px; font-weight:900; }
+.panel-subtitle{ display:block; margin-top:3px; color:var(--muted); font-size:8.5px; font-weight:400; }
+
+/* MAP */
+.map-panel { min-height: 440px; display: flex; flex-direction: column; }
+.map-container { position: relative; flex: 1; background: #E8EDF1; min-height: 380px; }
+#map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+.security-overlay { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(23,43,61,0.85); color: #fff; padding: 6px 14px; border-radius: 20px; font-size: 10px; font-weight: 600; z-index: 1000; box-shadow: 0 4px 12px rgba(0,0,0,0.15); pointer-events: none; white-space:nowrap; }
+.map-tools{ position:absolute; top:14px; right:14px; z-index:500; display:flex; flex-direction:column; gap:6px; }
+.map-tool-btn{ background:#fff; border:1px solid var(--line); color:var(--text); padding:7px 11px; border-radius:7px; font-size:10px; font-weight:700; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.1); transition:0.2s; text-align:center;}
+.map-tool-btn.active{ background:var(--primary); color:#fff; border-color:var(--primary); }
+.map-legend{ position:absolute; z-index:500; left:14px; bottom:14px; display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:8px; background:rgba(255,255,255,.95); box-shadow:0 3px 14px rgba(0,0,0,.12); font-size:9px; font-weight:600;}
+.legend-item{ display:flex; align-items:center; gap:6px; }
+.legend-exc{ width:10px; height:10px; border:2px solid var(--orange); border-radius:2px; background: rgba(245, 158, 11, 0.4); }
+.legend-kogas{ width:12px; height:12px; border-radius:6px; background: rgba(20, 184, 212, 0.4); border: 2px solid var(--cyan); }
+
+/* PRIORITY LIST */
+.priority-panel{ min-height:440px; display:flex; flex-direction:column; }
+.priority-list{ flex:1; height:auto; overflow-y:auto; }
+.priority-item{ display:grid; grid-template-columns: 32px minmax(0,1fr) 72px; gap:11px; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); cursor:pointer; transition:.15s; }
+.priority-item:hover{ background:#F8FAFC; }
+.rank{ width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#F1F5F9; font-size:10.5px; font-weight:900; }
+.priority-item:first-child .rank{ color:var(--red); background:var(--red-light); }
+.priority-info{ min-width:0; }
+.priority-info b{ display:block; font-size:11px; }
+.priority-info span{ display:block; margin-top:3px; color:var(--muted); font-size:8.5px; line-height:1.5; }
+.score{ text-align:right; }
+.score b{ display:block; font-size:11px; }
+.score span{ color:var(--muted); font-size:8.5px; }
+
+/* BOTTOM GRID */
+.bottom-grid{ display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; }
+.compact-list{ max-height:220px; overflow-y:auto; }
+.compact-item{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); cursor:pointer; transition:.15s; }
+.compact-item:hover{ background:#F8FAFC; }
+.compact-item:last-child{ border-bottom:0; }
+.compact-info b{ display:block; font-size:9.5px; }
+.compact-info span{ display:block; margin-top:3px; color:var(--muted); font-size:8.5px; }
+.compact-value{ flex:none; text-align:right; }
+.compact-value strong{ display:block; font-size:9.5px; }
+.compact-value small{ display:block; margin-top:2px; color:var(--muted); font-size:7.5px; }
+
+/* KPI */
+.kpi{ padding:16px; }
+.kpi-row{ margin-bottom:16px; }
+.kpi-row:last-child{ margin-bottom:0; }
+.kpi-head{ display:flex; justify-content:space-between; align-items:center; font-size:8.5px; color:var(--muted); }
+.kpi-head b{ color:var(--text); font-size:13.5px; }
+.progress{ height:6px; margin-top:7px; overflow:hidden; border-radius:6px; background:#E9EEF2; }
+.progress span{ display:block; height:100%; border-radius:6px; background: linear-gradient(90deg, var(--secondary), var(--cyan)); }
+
+/* COMMON TABLES & BADGES */
+.table-wrap{ overflow:auto; flex:1; }
+.data-table{ width:100%; border-collapse:collapse; text-align:left; }
+.data-table th{ position:sticky; top:0; z-index:2; padding:12px 14px; background:#F8FAFC; border-bottom:1px solid var(--line); color:var(--muted); font-size:9.5px; white-space:nowrap; }
+.data-table td{ padding:13px 14px; border-bottom:1px solid var(--line); font-size:9.5px; vertical-align:middle; }
+.data-table tbody tr:hover{ background:#FAFCFD; }
+
+.badge{ display:inline-flex; align-items:center; padding:5px 8px; border-radius:5px; font-size:8.5px; font-weight:900; white-space:nowrap; }
+.badge-a{ background:var(--red-light); color:#B91C1C; border:1px solid #FCA5A5; }
+.badge-b{ background:var(--orange-light); color:#B45309; border:1px solid #FCD34D; }
+.badge-c{ background:var(--blue-light); color:#0369A1; border:1px solid #7DD3FC; }
+.badge-safe{ background:var(--green-light); color:#047857; border:1px solid #6EE7B7; }
+
+/* PAGES */
+.page-intro{ margin-bottom:16px; }
+.page-intro h2{ font-size:21px; letter-spacing:-.7px; }
+.page-intro p{ margin-top:6px; color:var(--muted); font-size:9.5px; }
+
+.predictive-summary, .excavation-summary, .assignment-summary{ display:grid; grid-template-columns: repeat(4,1fr); gap:12px; margin-bottom:15px; }
+.summary-box, .exc-box{ padding:16px; border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:var(--shadow); }
+.summary-box span, .exc-box span{ color:var(--muted); font-size:8.5px; }
+.summary-box b, .exc-box b{ display:block; margin-top:6px; font-size:24px; }
+.exc-box.danger b{ color:var(--red); }
+.exc-box.warning b{ color:var(--orange); }
+.exc-box.safe b{ color:var(--green); }
+
+.filter-tabs{ display:flex; gap:9px; align-items: center; flex-wrap: wrap; }
+.filter-btn{ border:1px solid var(--line); background:#fff; color:var(--muted); padding:6px 14px; border-radius:16px; font-size:9.5px; font-weight:700; cursor:pointer; transition:.2s; }
+.filter-btn:hover{ background:#F8FAFC; color:var(--text); }
+.filter-btn.active{ background:var(--primary); border-color:var(--primary); color:#fff; }
+
+.table-control-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.table-search-input { padding: 6px 12px; border: 1px solid var(--line); border-radius: 16px; font-size: 9.5px; outline: none; width: 180px; }
+.table-search-input:focus { border-color: var(--secondary); }
+
+/* CHATBOT */
+.chatbot-toggler { position: fixed; bottom: 24px; right: 28px; width: 54px; height: 54px; background: var(--primary); color: #fff; border: none; border-radius: 50%; cursor: pointer; box-shadow: 0 4px 20px rgba(7, 59, 102, 0.4); display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 2000; transition: transform 0.2s, background 0.2s; }
+.chatbot-toggler:hover { transform: scale(1.05); background: var(--primary-dark); }
+.chatbox-container { position: fixed; bottom: 90px; right: 28px; width: 360px; height: 520px; background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.2); display: flex; flex-direction: column; z-index: 2000; overflow: hidden; transform: scale(0.5); opacity: 0; pointer-events: none; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); transform-origin: bottom right; }
+.chatbox-container.show { transform: scale(1); opacity: 1; pointer-events: auto; }
+.chatbox-header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; }
+.chatbox-title { font-size: 13px; font-weight: 800; }
+.chatbox-subtitle { font-size: 9.5px; color: #91CBE4; margin-top: 2px; }
+.chatbox-close { background: transparent; border: none; color: #fff; font-size: 18px; cursor: pointer; }
+.chatbox-body { flex: 1; padding: 16px; overflow-y: auto; background: #F8FAFC; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+.chat-message { max-width: 88%; padding: 10px 14px; border-radius: 10px; font-size: 11px; line-height: 1.5; word-break: break-all; }
+.chat-message.bot { background: #fff; color: var(--text); align-self: flex-start; border: 1px solid var(--line); box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+.chat-message.user { background: var(--primary); color: #fff; align-self: flex-end; }
+.chatbox-quick-replies { display: flex; gap: 8px; padding: 10px 16px; background: #fff; border-top: 1px solid var(--line); overflow-x: auto; flex-shrink: 0; }
+.chatbox-quick-replies::-webkit-scrollbar { height: 4px; }
+.quick-btn { background: #F1F5F9; border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; color: var(--primary); cursor: pointer; white-space: nowrap; transition: 0.2s; }
+.quick-btn:hover { background: var(--blue-light); border-color: var(--secondary); }
+.typing-indicator { font-size: 11px; color: var(--muted); padding: 8px 14px; background: #fff; border-radius: 10px; align-self: flex-start; border: 1px solid var(--line); display: none; font-style: italic; }
+.chatbox-footer { padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+.chatbox-input { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; outline: none; }
+.chatbox-input:focus { border-color: var(--secondary); }
+.chatbox-send { background: var(--primary); color: #fff; border: none; padding: 0 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; }
+
+/* ACTION WORKFLOW SIDE PANEL (DRAWER UI) */
+.workflow-drawer { position: fixed; top: 0; right: 0; width: 440px; max-width: 92vw; height: 100vh; background: #fff; box-shadow: -8px 0 32px rgba(0,0,0,0.18); z-index: 5000; display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.workflow-drawer.show { transform: translateX(0); }
+.workflow-header { padding: 22px 24px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; display: flex; align-items: center; justify-content: space-between; }
+.workflow-header h3 { font-size: 15px; font-weight: 900; }
+.workflow-header span { font-size: 10px; color: #91CBE4; display: block; margin-top: 2px; }
+.workflow-close { background: transparent; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+.workflow-body { flex: 1; padding: 24px; overflow-y: auto; background: #FAFAFB; display: flex; flex-direction: column; gap: 20px; }
+.workflow-section-title { font-size: 11px; font-weight: 800; color: var(--primary); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+/* DRAWER MINI MAP */
+.drawer-map-wrap { height: 160px; margin-bottom: 15px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); position: relative; z-index: 1;}
+#drawer-mini-map { width: 100%; height: 100%; }
+
+/* DRAWER INSPECTOR RECOMMENDATION UI */
+.recommend-inspector-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.recommend-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; transition: 0.2s; position: relative; }
+.recommend-card:hover { border-color: var(--secondary); background: #F8FAFC; }
+.recommend-card.active { border-color: var(--secondary); background: var(--blue-light); box-shadow: 0 2px 8px rgba(0,140,201,0.15); }
+.recommend-card b { font-size: 11px; color: var(--text); }
+.recommend-card span { font-size: 9.5px; font-weight: 700; color: var(--green); float: right; }
+.recommend-card small { display: block; margin-top: 4px; font-size: 9.5px; color: var(--muted); }
+.recommend-card.active::before { content: '선택됨'; position: absolute; top: -8px; right: -8px; background: var(--secondary); color: #fff; font-size: 8px; padding: 2px 6px; border-radius: 4px; font-weight: 800; }
+
+.workflow-stepper { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; background: #fff; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.step-pill { padding: 8px 2px; font-size: 8px; text-align: center; background: #F1F5F9; color: var(--muted); border-radius: 6px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+.step-pill.done { background: var(--green-light); color: #047857; }
+.step-pill.active { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(7,59,102,0.3); }
+.memo-container { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.memo-list { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding-right: 4px; }
+.memo-item { padding: 10px 12px; background: #F8FAFC; border-left: 3px solid var(--secondary); border-radius: 6px; font-size: 10px; }
+.memo-item .memo-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 8.5px; margin-bottom: 3px; }
+.memo-input-box { display: flex; gap: 8px; }
+.memo-input-box input { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; outline: none; }
+.memo-input-box input:focus { border-color: var(--secondary); }
+
+/* MODAL & TOAST */
+.modal{ position:fixed; inset:0; z-index:3000; display:none; align-items:center; justify-content:center; background:rgba(4,22,35,.55); backdrop-filter: blur(2px); opacity: 0; transition: opacity 0.3s ease; }
+.modal.show{ display:flex; opacity: 1; }
+.modal-box{ width:660px; max-width:92vw; max-height:88vh; overflow-y:auto; border-radius:16px; background:#fff; box-shadow:0 24px 64px rgba(0,0,0,.24); transform: translateY(20px); transition: transform 0.3s ease; }
+.modal.show .modal-box { transform: translateY(0); }
+.modal-head{ display:flex; align-items:center; justify-content:space-between; padding:22px 26px; border-bottom:1px solid var(--line); background: #FAFAFB; }
+.modal-head h3{ font-size:16px; font-weight:900; color: var(--primary-dark); }
+.modal-close{ border:0; background:transparent; font-size:22px; color:var(--muted); cursor:pointer; }
+.modal-body{ padding:26px; }
+.detail-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:20px; }
+.detail-box{ padding:16px 18px; border-radius:10px; background:#F8FAFC; border:1px solid #E2E8F0; }
+.detail-box span{ display:block; color:var(--muted); font-size:9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.detail-box b{ display:block; margin-top:6px; font-size:13px; word-break: keep-all; line-height: 1.4; }
+#toast-container{ position:fixed; bottom:24px; right:28px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+.toast{ background:#202B36; color:#fff; padding:15px 22px; border-radius:9px; font-size:11.5px; font-weight:500; box-shadow:0 12px 32px rgba(0,0,0,.18); opacity:0; transform:translateY(15px); transition:all .3s ease; }
+.toast.show{ opacity:1; transform:translateY(0); }
+.toast-success{ border-left:4px solid var(--green); }
+.toast-danger{ border-left:4px solid var(--red); }
+
+/* RESPONSIVE */
+@media(max-width:1400px){ .bottom-grid{ grid-template-columns: repeat(2, 1fr); } }
+@media(max-width:1200px){ .decision-grid{ grid-template-columns: repeat(2,1fr); } .dashboard-grid{ grid-template-columns: 1fr; } }
+@media(max-width:850px){
+    .sidebar{ position: fixed; top: 0; bottom: 0; left: 0; transform: translateX(-100%); }
+    .sidebar.mobile-open { transform: translateX(0); }
+    .mobile-menu-btn { display: block; }
+    .content{ padding:18px; }
+    .header{ padding:0 18px; }
+    .predictive-summary, .excavation-summary, .assignment-summary{ grid-template-columns: repeat(2,1fr); }
+    .bottom-grid{ grid-template-columns: 1fr; }
+}
+@media(max-width:650px){
+    .decision-grid{ grid-template-columns: 1fr; }
+    .dashboard-intro{ display:block; }
+    .data-update{ margin-top:8px; text-align:left; }
+    .action{ align-items:flex-start; flex-direction:column; }
+    .action-buttons{ width:100%; }
+    .action-buttons button{ flex:1; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- 로그인 화면 -->
+<div id="login-screen" class="login-screen">
+    <div class="login-box">
+        <div class="login-logo">K-GASS</div>
+        <div class="login-desc">데이터로 연결하는 가스 인프라 안전대응</div>
+        <form id="login-form" class="login-form" onsubmit="handleLogin(event)">
+            <input type="text" id="userid" placeholder="사번 또는 아이디" required autocomplete="off">
+            <input type="password" id="password" placeholder="비밀번호" required autocomplete="off">
+            <button type="submit" id="login-btn" class="btn btn-primary login-btn">로그인</button>
+            <div id="login-error" class="login-error">접근 권한이 확인되지 않았습니다.</div>
+        </form>
+    </div>
+</div>
+
+<div class="app" id="main-app">
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+    <div class="brand">
+        <div class="brand-logo">K-GASS</div>
+        <div class="brand-title">데이터로 연결하는<br>가스 인프라 안전대응</div>
+        <div class="brand-description">공공데이터 통합 · EOCS 연계 · 현장인력 빠른 배정</div>
+    </div>
+    <nav class="nav">
+        <button type="button" class="nav-item active" onclick="switchTab('view-dashboard', this, '통합 대시보드', '현장 대응 요약 및 빠른 배정')" aria-expanded="true">
+            <span class="nav-icon">▦</span><span><span class="nav-main">통합 대시보드</span><span class="nav-sub">오늘의 현장 대응 요약</span></span>
+        </button>
+        <button type="button" class="nav-item" onclick="switchTab('view-excavation', this, 'EOCS 굴착 연계', '한국가스안전공사 접수 현황 모니터링')" aria-expanded="false">
+            <span class="nav-icon">⌖</span><span><span class="nav-main">EOCS 굴착 연계</span><span class="nav-sub">실시간 굴착 접수 현황</span></span>
+        </button>
+        <button type="button" class="nav-item" onclick="switchTab('view-history', this, '과거 굴착 패턴 분석', '미신고 굴착 및 빈발 지역 분석')" aria-expanded="false">
+            <span class="nav-icon">📊</span><span><span class="nav-main">과거 굴착 분석</span><span class="nav-sub">지사별 미신고 굴착 패턴 통계</span></span>
+        </button>
+        <button type="button" class="nav-item" onclick="switchTab('view-assignment', this, '담당자 배정 및 현장 확인', '현장 점검반 스케줄 및 조치(SOP) 통제')" aria-expanded="false">
+            <span class="nav-icon">👥</span><span><span class="nav-main">담당자 배정</span><span class="nav-sub">현장 조치 스케줄 및 SOP 통제</span></span>
+        </button>
+    </nav>
+
+    <div class="api-status">
+        <div class="api-status-head">
+            <span>공공/내부 데이터 연계 상태</span>
+            <button type="button" class="api-refresh" aria-label="데이터 수동 갱신" onclick="syncAllData()" title="데이터 실시간 갱신">↻</button>
+        </div>
+        <div class="api-row">
+            <span><i class="status-dot"></i> KOGAS 업무망(ERP)</span>
+            <span class="api-state"><span id="status-weather">수신 정상</span><span class="ping-text" id="ping-weather"></span></span>
+        </div>
+        <div class="api-row">
+            <span><i class="status-dot"></i> EOCS (가스안전공사)</span>
+            <span class="api-state"><span id="status-excavation">대기중</span><span class="ping-text" id="ping-excavation"></span></span>
+        </div>
+        <div class="api-row">
+            <span><i class="status-dot"></i> 굴착 패턴 (공공데이터)</span>
+            <span class="api-state"><span>정상</span><span class="ping-text" id="ping-spatial"></span></span>
+        </div>
+    </div>
+</aside>
+
+<main class="main">
+    <header class="header">
+        <div class="header-left">
+            <button type="button" class="mobile-menu-btn" aria-label="모바일 메뉴 열기" onclick="toggleSidebar()">☰</button>
+            <div>
+                <h1 id="page-title">통합 대시보드</h1>
+                <p id="page-subtitle">현장 대응 요약 및 빠른 배정</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="sync-time" id="last-sync-time">데이터 연결 대기</span>
+            <button type="button" class="btn" onclick="syncAllData()">↻ 데이터 갱신</button>
+            <button type="button" class="btn btn-primary" onclick="window.print()">안전점검 일보 출력</button>
+        </div>
+    </header>
+
+    <div class="content">
+        <!-- 01. 대시보드 -->
+        <section id="view-dashboard" class="view active">
+            <div class="dashboard-intro">
+                <div>
+                    <div class="eyebrow">K-GASS · TODAY'S DISPATCH STATUS (DAEJEON)</div>
+                    <h2>오늘, <strong>현장 확인 및 점검원 배정</strong>이 필요한 구역입니다.</h2>
+                    <p>EOCS 접수 내역과 내부 업무망 데이터를 모아 가장 가까운 안전점검원을 빠르게 연결하고 조치 상태를 공유합니다.</p>
+                </div>
+                <div class="data-update">마지막 데이터 갱신<strong id="dashboard-time">-</strong></div>
+            </div>
+
+            <div class="decision-grid">
+                <div class="decision-card critical" onclick="openRegionRiskPopup()">
+                    <div class="decision-head"><span class="decision-label">01 · PENDING DISPATCH</span><span class="decision-symbol">!</span></div>
+                    <div class="decision-title">신규 현장확인 필요 <span class="trend-badge trend-up">+2건</span></div>
+                    <div class="decision-number"><span id="card-count-a">3</span> <span class="decision-unit">건</span></div>
+                    <div class="decision-desc">미배정 접수 및 출동 대기 상태</div>
+                    <div class="decision-target"><span>최우선 배정 필요</span><b>대전 서구 둔산동 제1V/S</b><em style="color:var(--red);">배정 대기중</em></div>
+                </div>
+
+                <div class="decision-card excavation" onclick="switchTab('view-excavation', document.querySelectorAll('.nav-item')[1], 'EOCS 굴착 연계', '한국가스안전공사 접수 현황 모니터링')">
+                    <div class="decision-head"><span class="decision-label">02 · EOCS REPORT</span><span class="decision-symbol">🚧</span></div>
+                    <div class="decision-title">EOCS 굴착공사 접수 <span class="trend-badge trend-up">+1건</span></div>
+                    <div class="decision-number"><span id="exc-card-count">4</span> <span class="decision-unit">건</span></div>
+                    <div class="decision-desc">관할구역 내 금일 굴착 신고 현황</div>
+                    <div class="decision-target"><span>입회 대기 공사</span><b>대전 유성구 대덕대로</b><em>배관거리 2.5m 인접</em></div>
+                </div>
+
+                <div class="decision-card ai">
+                    <div class="decision-head"><span class="decision-label">03 · RESOURCE STATUS</span><span class="decision-symbol">👥</span></div>
+                    <div class="decision-title">가용 순찰조 대기 현황</div>
+                    <div class="decision-number">5 <span class="decision-unit">팀</span></div>
+                    <div class="decision-desc">대전지사 관할구역 내 출동 가능 인력</div>
+                    <div class="decision-target"><span>가장 가까운 가용인력</span><b>대전지사 기동순찰1조</b><em style="color:var(--secondary);">서구 둔산동 기준 7분 소요</em></div>
+                </div>
+
+                <div class="decision-card total">
+                    <div class="decision-head"><span class="decision-label">04 · REGIONAL STATUS</span><span class="decision-symbol">●</span></div>
+                    <div class="decision-title">대전 지역 업무 현황</div>
+                    <div class="total-numbers">
+                        <div class="total-number a"><b id="total-cnt-a">3</b><span>미조치(접수)</span></div>
+                        <div class="total-number b"><b id="total-cnt-b">2</b><span>출동/조치중</span></div>
+                        <div class="total-number c"><b id="total-cnt-c">12</b><span>조치 완료</span></div>
+                    </div>
+                    <div class="decision-desc">당일 SOP 진행 상태 요약</div>
+                    <div class="decision-target" style="border:0; padding:0; margin-top:auto;"></div>
+                </div>
+            </div>
+
+            <div class="action">
+                <div class="action-icon">🚀</div>
+                <div class="action-body">
+                    <div class="action-label">FAST ASSIGNMENT</div>
+                    <div class="action-title">대전 서구 둔산동 제1V/S 인근 EOCS 굴착 접수. 가장 가까운 <strong>'대전지사 기동순찰1조'</strong>를 배정하십시오.</div>
+                    <div class="action-desc">해당 구역 반경 5m 이내에 굴착공사가 예정되어 현장 확인이 필요합니다. 현재 위치에서 7분(2.1km) 거리에 대기 중인 순찰조가 있습니다.</div>
+                </div>
+                <div class="action-buttons">
+                    <button type="button" class="btn" onclick="moveToMap(36.352, 127.379, '178.0')">지도에서 위치 확인</button>
+                    <button type="button" class="btn btn-primary" onclick="openWorkflowDrawer({id:'SOP-2608-01', title:'대전 서구 둔산동 제1V/S', grade:'긴급', score:178.0, step:1, team:'미지정', reason:'EOCS 굴착 접수에 따른 현장 확인', contact:'확인중', assigner:'BMS/EOCS 수신'})">조치 패널 열고 점검반 배정</button>
+                </div>
+            </div>
+
+            <div class="dashboard-grid" style="grid-template-columns: minmax(0,1.55fr) minmax(340px,.9fr);">
+                <article class="panel map-panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">배관망 및 점검 인력 관제 지도</div>
+                            <span class="panel-subtitle">신고 접수 위치와 출동 가능한 점검원 현황을 한눈에 파악합니다.</span>
+                        </div>
+                    </div>
+                    <div class="map-container">
+                        <div class="security-overlay">본 지도의 배관망 및 점검원 위치는 시스템 테스트를 위한 시연용 데이터(Demo)로 구성되었습니다.</div>
+                        <div class="map-tools">
+                            <button type="button" class="map-tool-btn active" onclick="toggleMapLayer('kogas', this)">가스 공급시설</button>
+                            <button type="button" class="map-tool-btn active" onclick="toggleMapLayer('wkt', this)">EOCS 접수위치</button>
+                            <button type="button" class="map-tool-btn" onclick="toggleMapLayer('heat', this)">과거 다발구역</button>
+                            <button type="button" class="map-tool-btn" onclick="toggleMapLayer('lif', this)">인구·건물(GIS)</button>
+                        </div>
+                        <div id="map"></div>
+                        <div class="map-legend">
+                            <div class="legend-item"><span class="legend-dot legend-a"></span>접수 / 현장확인 요망</div>
+                            <div class="legend-item"><span style="display:inline-block; width:10px; height:10px; background:#10B981; border-radius:50%;"></span> 가용 순찰조 대기</div>
+                            <div class="legend-item"><span style="display:inline-block; width:10px; height:10px; background:#008CC9; border-radius:50%;"></span> 현장 출동 중</div>
+                            <div class="legend-item"><span class="legend-exc"></span>EOCS 인허가 지역</div>
+                            <div class="legend-item"><span class="legend-kogas"></span>인구밀집(GIS 연계)</div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel priority-panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">신규 접수 및 배정 대기 현황</div>
+                            <span class="panel-subtitle">항목 클릭 시 점검반 배정 패널 연동</span>
+                        </div>
+                        <button type="button" class="btn" onclick="switchTab('view-assignment', document.querySelectorAll('.nav-item')[3], '담당자 배정 및 현장 확인', '현장 점검반 스케줄 및 조치(SOP) 통제')">전체 일정</button>
+                    </div>
+                    <div id="priority-list" class="priority-list">
+                        <div style="padding: 20px; text-align: center; color: var(--muted); font-size: 11px;">데이터를 불러오는 중입니다...</div>
+                    </div>
+                </article>
+            </div>
+
+            <div class="bottom-grid">
+                <article class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">EOCS 굴착공사 연계 알림</div>
+                            <span class="panel-subtitle">가스안전공사 EOCS 실시간 수신 목록</span>
+                        </div>
+                        <span class="badge badge-a" id="excavation-badge-dashboard">4건 접수</span>
+                    </div>
+                    <div id="main-excavation-list" class="compact-list"></div>
+                </article>
+
+                <article class="panel" style="border-top: 3px solid var(--secondary);">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">👥 현장 조치 상태 (SOP 공유)</div>
+                            <span class="panel-subtitle">현장 출동 및 처리 상태 워크플로우 통제</span>
+                        </div>
+                        <span class="badge badge-safe" id="assigned-badge-count">불러오는 중</span>
+                    </div>
+                    <div id="assigned-list" class="compact-list"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">내부 시스템 (ERP) 긴급 메시지</div>
+                            <span class="panel-subtitle">지사 및 상황실 내부 보고 로그</span>
+                        </div>
+                        <span class="live">● 실시간</span>
+                    </div>
+                    <div id="main-event-list" class="compact-list"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">대전지사 안전관리 성과지표</div>
+                            <span class="panel-subtitle">금월 현장 조치 및 배정 달성률</span>
+                        </div>
+                    </div>
+                    <div class="kpi">
+                        <div class="kpi-row">
+                            <div class="kpi-head"><span>신규 접수 당일 배정률</span><b>92%</b></div>
+                            <div class="progress"><span style="width:92%"></span></div>
+                        </div>
+                        <div class="kpi-row">
+                            <div class="kpi-head"><span>EOCS 굴착 입회율</span><b>95%</b></div>
+                            <div class="progress"><span style="width:95%"></span></div>
+                        </div>
+                        <div class="kpi-row">
+                            <div class="kpi-head"><span>현장 조치(SOP) 종결률</span><b>78%</b></div>
+                            <div class="progress"><span style="width:78%"></span></div>
+                        </div>
+                        <div class="kpi-row">
+                            <div class="kpi-head"><span>데이터 통합 완전성</span><b id="kpi-data-freshness">98.4%</b></div>
+                            <div class="progress"><span id="kpi-data-bar" style="width:98.4%"></span></div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- 02. EOCS 굴착 연계 -->
+        <section id="view-excavation" class="view">
+            <div class="page-intro">
+                <div class="eyebrow">EOCS EXCAVATION REPORT (REAL-TIME)</div>
+                <h2>한국가스안전공사 EOCS 접수 현황</h2>
+                <p>가스안전공사 굴착공사정보지원센터(EOCS) 접수 데이터를 연계하여, 관할구역 배관 인근 굴착공사를 지도에서 확인하고 담당자를 배정합니다.</p>
+            </div>
+            <div class="excavation-summary">
+                <div class="exc-box"><span>전체 인접 굴착공사</span><b id="excavation-count">4건</b></div>
+                <div class="exc-box danger"><span>반경 5m 이내 (입회 필수)</span><b>2건</b></div>
+                <div class="exc-box warning"><span>반경 10m 이내</span><b>1건</b></div>
+                <div class="exc-box safe"><span>입회 대기 중</span><b>1건</b></div>
+            </div>
+            <article class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-title">EOCS 접수 연계 목록</div>
+                        <span class="panel-subtitle">배관 인접 굴착 반경을 기준으로 현장 입회 여부를 통제합니다.</span>
+                    </div>
+                    <span class="badge badge-c" id="api-status-badge">API 연결 대기중</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>접수번호 (EOCS)</th>
+                                <th>공사 목적</th>
+                                <th>위치</th>
+                                <th>시공사</th>
+                                <th>배관과의 이격거리</th>
+                                <th>현장 입회 권고</th>
+                            </tr>
+                        </thead>
+                        <tbody id="api-excavation-table">
+                            <tr><td colspan="6" style="text-align:center; padding:40px; color:var(--muted);"><span class="loading-spinner"></span>EOCS 데이터를 불러오는 중입니다...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <!-- 03. 과거 굴착 패턴 분석 (대체된 뷰) -->
+        <section id="view-history" class="view">
+            <div class="page-intro">
+                <div class="eyebrow">HISTORICAL EXCAVATION PATTERN ANALYSIS</div>
+                <h2>과거 미신고 굴착 패턴 및 빈발 지역 분석</h2>
+                <p>한국가스기술공사 내부의 연간 미신고 굴착 데이터와 대전광역시 도로 굴착허가 데이터를 융합하여, 굴착이 자주 발생하는 지역을 분석하고 순찰 계획 수립에 참고합니다. (기준일: 2026.08)</p>
+            </div>
+            <div class="predictive-summary">
+                <div class="summary-box"><span>총 분석 공사 건수</span><b id="sum-cnt-total">9,812건</b></div>
+                <div class="summary-box"><span>미신고 굴착 집중 구역</span><b style="color:var(--red)">서구/유성구</b></div>
+                <div class="summary-box"><span>가장 잦은 공사 유형</span><b style="color:var(--orange)">상수도 복구</b></div>
+                <div class="summary-box"><span>평균 배관 이격거리</span><b style="color:var(--secondary)">3.2m</b></div>
+            </div>
+            <article class="panel">
+                <div class="panel-header">
+                    <div class="table-control-bar">
+                        <div>
+                            <div class="panel-title">지사별/행정동별 굴착 패턴 통계</div>
+                            <span class="panel-subtitle">과거 데이터를 기반으로 한 월간 갱신 자료이며 실시간 탐지 목적으로 사용하지 않습니다.</span>
+                        </div>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="text" id="predictive-search" class="table-search-input" placeholder="관할구역 검색..." oninput="handleSearchHistorical()">
+                        </div>
+                    </div>
+                </div>
+                <div style="padding: 12px 18px; border-bottom: 1px solid var(--line); background: #FAFAFA; display:flex; justify-content:space-between; align-items:center;">
+                    <div class="filter-tabs">
+                        <button type="button" class="filter-btn active" onclick="filterHistoricalTable('ALL', this)">전체 통계</button>
+                        <button type="button" class="filter-btn" onclick="filterHistoricalTable('HIGH', this)">다발 구역</button>
+                        <button type="button" class="filter-btn" onclick="filterHistoricalTable('MODERATE', this)">일반 구역</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>집중도</th>
+                                <th>관할 행정동</th>
+                                <th>총 굴착 공사수 (최근 1년)</th>
+                                <th>미신고 굴착 비율</th>
+                                <th>주요 공사유형</th>
+                                <th>순찰 권고사항</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historical-table-body">
+                            <tr><td colspan="6" style="text-align:center; padding:40px; color:var(--muted);"><span class="loading-spinner"></span>과거 통계 데이터를 불러오는 중입니다...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <!-- 04. 담당자 배정 관리 -->
+        <section id="view-assignment" class="view">
+            <div class="page-intro">
+                <div class="eyebrow">TASK ASSIGNMENT & SOP WORKFLOW</div>
+                <h2>현장 점검반 배정 및 조치 상태 통제</h2>
+                <p>관할구역별 안전점검조 배정 현황과 표준작업절차(SOP) 진행률을 통제하고, 사진·메모 등 현장 조치 결과를 한 화면에서 공유합니다.</p>
+            </div>
+            <div class="assignment-summary">
+                <div class="summary-box"><span>전체 배정 건수</span><b id="assign-cnt-total">0</b></div>
+                <div class="summary-box"><span>미조치 / 배정대기</span><b id="assign-cnt-pending" style="color:var(--red)">0</b></div>
+                <div class="summary-box"><span>현장 출동 / 조치중</span><b id="assign-cnt-progress" style="color:var(--primary)">0</b></div>
+                <div class="summary-box"><span>조치 완료 (종결)</span><b id="assign-cnt-done" style="color:var(--green)">0</b></div>
+            </div>
+            <article class="panel">
+                <div class="panel-header">
+                    <div class="table-control-bar">
+                        <div>
+                            <div class="panel-title">상세 배정 내역 및 워크플로우 상황판</div>
+                            <span class="panel-subtitle">클릭 시 조치 패널(Drawer)을 열어 현장 담당자 상태와 점검 메모를 업데이트할 수 있습니다.</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="padding: 12px 18px; border-bottom: 1px solid var(--line); background: #FAFAFA; display:flex; justify-content:space-between; align-items:center;">
+                    <div class="filter-tabs" id="assign-filter-tabs">
+                        <button type="button" class="filter-btn active" onclick="filterAssignmentTable('ALL', this)">전체 항목</button>
+                        <button type="button" class="filter-btn" onclick="filterAssignmentTable('PENDING', this)">접수/대기 중</button>
+                        <button type="button" class="filter-btn" onclick="filterAssignmentTable('PROGRESS', this)">진행 중</button>
+                        <button type="button" class="filter-btn" onclick="filterAssignmentTable('DONE', this)">조치 완료</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Work ID</th>
+                                <th>관할 구역 (대상 배관)</th>
+                                <th>배정 순찰조 및 연락처</th>
+                                <th>접수 시간</th>
+                                <th>출동 지시 사유</th>
+                                <th>현재 진행상태 (SOP)</th>
+                                <th>현장 상태 공유</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assignment-table-body">
+                            <tr><td colspan="7" style="text-align:center; padding:40px; color:var(--muted);"><span class="loading-spinner"></span>스케줄 정보를 동기화하는 중입니다...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+    </div>
+</main>
+
+</div>
+
+<!-- AI 챗봇 위젯 -->
+<button type="button" class="chatbot-toggler" aria-label="AI 챗봇 열기" onclick="toggleChatbot()" aria-expanded="false" title="K-GASS 보조 어시스턴트">💬</button>
+<div class="chatbox-container" id="chatbox">
+    <div class="chatbox-header">
+        <div>
+            <div class="chatbox-title">K-GASS 업무 어시스턴트</div>
+            <div class="chatbox-subtitle">점검반 가용 현황 및 EOCS 접수 문의</div>
+        </div>
+        <button type="button" class="chatbox-close" aria-label="챗봇 창 닫기" onclick="toggleChatbot()">×</button>
+    </div>
+    <div class="chatbox-body" id="chatbox-body">
+        <div class="chat-message bot">안녕하세요! K-GASS 업무 어시스턴트입니다. 특정 지역에서 가장 가까운 순찰조 위치나 최근 EOCS 굴착 접수 현황에 대해 편하게 물어보세요!</div>
+    </div>
+    <div class="chatbox-quick-replies">
+        <button type="button" class="quick-btn" onclick="submitQuickReply('둔산동 인근 가장 가까운 순찰조는?')">👥 배정 인력 확인</button>
+        <button type="button" class="quick-btn" onclick="submitQuickReply('최근 EOCS 굴착 접수 현황 요약해줘')">🚧 EOCS 굴착 요약</button>
+        <button type="button" class="quick-btn" onclick="submitQuickReply('오늘 미조치된 내역 목록')">📋 대기 건 확인</button>
+    </div>
+    <div style="padding: 0 16px 8px; background: #F8FAFC;">
+        <div class="typing-indicator" id="typing-indicator">업무망 데이터를 조회 중입니다...</div>
+    </div>
+    <div class="chatbox-footer">
+        <input type="text" id="chat-input" class="chatbox-input" placeholder="업무 지시 및 질의 입력..." onkeypress="if(event.key==='Enter') sendChatMessage()">
+        <button type="button" class="chatbox-send" onclick="sendChatMessage()">전송</button>
+    </div>
+</div>
+
+<!-- 상세 분석 모달 (제원 및 이력) -->
+<div id="reportModal" class="modal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3>배관 제원 및 통합 조치 이력</h3>
+            <button type="button" class="modal-close" aria-label="모달 닫기" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <h5 style="color:var(--primary); font-size:12px; font-weight:800; margin-bottom:12px;">[제원] 배관 기본 정보 (KOGAS망)</h5>
+            <div class="detail-grid">
+                <div class="detail-box"><span>관할 구간</span><b id="modal-loc">대전 서구 둔산동 제1정압기(V/S) 인근</b></div>
+                <div class="detail-box"><span>현재 상태</span><b id="modal-grade" style="color:var(--red)">미조치 (점검 배정 요망)</b></div>
+                <div class="detail-box"><span>설계압력 / 관경</span><b>고압(6.88 MPa) / 30 인치</b></div>
+                <div class="detail-box"><span>배관 재질</span><b>API 5L X65 (피복강관)</b></div>
+            </div>
+            
+            <h5 style="color:var(--primary); font-size:12px; font-weight:800; margin-bottom:12px; margin-top:24px;">[이력] 최근 업무 및 순찰 기록</h5>
+            <div style="border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 24px;">
+                <table class="data-table" style="width: 100%; border: none;">
+                    <thead style="background: #F8FAFC;">
+                        <tr>
+                            <th style="padding: 10px 14px;">일자</th>
+                            <th style="padding: 10px 14px;">수행 부서</th>
+                            <th style="padding: 10px 14px;">업무 내용</th>
+                            <th style="padding: 10px 14px;">결과</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="padding: 10px 14px;">2026-08-25</td><td style="padding: 10px 14px;">기동순찰 1조</td><td style="padding: 10px 14px;">정기 노선 순찰 (ROW)</td><td style="padding: 10px 14px;">특이사항 없음</td></tr>
+                        <tr><td style="padding: 10px 14px;">2026-07-12</td><td style="padding: 10px 14px;">기동보수팀</td><td style="padding: 10px 14px;">EOCS 굴착 입회 (상수도)</td><td style="padding: 10px 14px;">정상 조치 종결</td></tr>
+                        <tr><td style="padding: 10px 14px;">2026-05-30</td><td style="padding: 10px 14px;">진단사업부</td><td style="padding: 10px 14px;">DCVG 피복탐측</td><td style="padding: 10px 14px;">양호 (이상없음)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:12px; padding-top:16px; border-top:1px dashed var(--line);">
+                <button type="button" class="btn" style="padding:11px 20px; font-size:12px; border-radius:7px;" onclick="closeModal()">닫기</button>
+                <button type="button" id="modal-assign-btn" class="btn btn-primary" style="padding:11px 20px; font-size:12px; border-radius:7px;" onclick="closeModal(); openWorkflowDrawer({id:'SOP-2608-01', title:'대전 서구 둔산동 제1V/S', grade:'긴급', score:0, step:1, team:'미지정', reason:'EOCS 굴착공사 접수에 따른 현장 확인', contact:'확인중', assigner:'상황실'});">현장 점검반 배정 패널 열기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 동별 대기 순위 팝업 -->
+<div id="regionRiskModal" class="modal">
+    <div class="modal-box" style="width: 720px;">
+        <div class="modal-head">
+            <h3>미배정 접수 및 출동 대기 현황</h3>
+            <button type="button" class="modal-close" aria-label="팝업 닫기" onclick="closeRegionRiskPopup()">×</button>
+        </div>
+        <div class="modal-body">
+            <p style="color: var(--muted); font-size: 10px; margin-bottom: 16px;">* 현장 확인이 필요한 신규 접수 건이 대기 중입니다. 담당자 배정 및 현장 조치(순찰/입회) 완료 시 리스트에서 자동 상태가 변경됩니다.</p>
+            <div id="region-risk-popup-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 조치 워크플로우 사이드 패널 (Drawer) -->
+<div id="workflowDrawer" class="workflow-drawer">
+    <div class="workflow-header">
+        <div>
+            <h3 id="drawer-title">대전 서구 둔산동</h3>
+            <span id="drawer-subtitle">현장 점검반 실시간 조치(SOP) 통제소</span>
+        </div>
+        <button type="button" class="workflow-close" aria-label="사이드 패널 닫기" onclick="closeWorkflowDrawer()">×</button>
+    </div>
+    <div class="workflow-body">
+        
+        <div>
+            <div class="workflow-section-title">해당 관할구역 지도 위치</div>
+            <div class="drawer-map-wrap">
+                <div id="drawer-mini-map"></div>
+            </div>
+        </div>
+
+        <div>
+            <div class="workflow-section-title">출동 가능 점검조 탐색 (거리/GPS 기준)</div>
+            <p style="font-size:9.5px; color:var(--muted); margin-bottom:10px;">신고지점까지 최단시간 내 이동 가능한 가용 순찰조 목록을 확인하고 담당자를 배정합니다.</p>
+            <div class="recommend-inspector-list" id="drawer-inspector-list">
+                <!-- JS에서 동적 생성 -->
+            </div>
+            <button type="button" class="btn btn-primary" style="width:100%; margin-top:5px; margin-bottom:10px;" onclick="assignConfirmed()">선택 점검반 현장 출동 지시 (앱/문자 전송)</button>
+        </div>
+
+        <div>
+            <div class="workflow-section-title">
+                <span>표준작업절차(SOP) 진행률 공유 (클릭하여 상태 변경)</span>
+                <span id="drawer-status-badge" class="badge badge-a">미조치(접수)</span>
+            </div>
+            <div class="workflow-stepper" id="workflow-stepper-container" style="grid-template-columns: repeat(6, 1fr);">
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(0)">미조치(접수)</div>
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(1)">담당자배정</div>
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(2)">현장출동</div>
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(3)">안전조치중</div>
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(4)">결과보고</div>
+                <div tabindex="0" class="step-pill" onclick="setWorkflowStep(5)">종결완료</div>
+            </div>
+        </div>
+
+        <div class="detail-grid" style="margin-bottom:0;">
+            <div class="detail-box"><span>현재 배정 담당조</span><b id="drawer-team">미지정 (위에서 선택)</b></div>
+            <div class="detail-box"><span>접수 시간</span><b id="drawer-dday" style="color:var(--red)">금일 09:30</b></div>
+            <div class="detail-box"><span>출동(접수) 요인</span><b id="drawer-reason">EOCS 굴착 접수</b></div>
+            <div class="detail-box"><span>비상 연락처</span><b id="drawer-contact">확인 중</b></div>
+        </div>
+
+        <div>
+            <div class="workflow-section-title">
+                <span>관리자-점검원 간 실시간 사진·메모 및 이력</span>
+                <span style="font-size:8.5px; color:var(--muted)">ERP 서버 자동 동기화</span>
+            </div>
+            <div class="memo-container">
+                <div class="memo-list" id="drawer-memo-list">
+                    <div class="memo-item">
+                        <div class="memo-meta"><b>통합 상황실</b><span>09:35</span></div>
+                        해당 구역 인접 굴착건 EOCS 접수 확인. 배관 인접 범위 내로 현장 순찰 요망.
+                    </div>
+                </div>
+                <div class="memo-input-box">
+                    <input type="text" id="memo-input" placeholder="업무 지시 및 현장 확인 내용(사진 등) 입력..." onkeypress="if(event.key==='Enter') addWorkflowMemo()">
+                    <button type="button" class="btn btn-primary" onclick="addWorkflowMemo()">등록</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--line); display:flex; gap:8px;">
+            <button type="button" class="btn" style="flex:1;" onclick="closeWorkflowDrawer()">닫기</button>
+            <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveWorkflowChanges()">진행 상태 수동 동기화</button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- JAVASCRIPT -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+/* ==========================================
+   CONFIG & API MOCK LAYER
+========================================== */
+const CONFIG = {
+    API_BASE_URL: 'http://localhost:8080/api/v1',
+    MOCK_DELAY: 800 
+};
+
+// 1. 하드코딩된 기획서 반영 원본 데이터
+const RAW_DATA = {
+    pendingTasks: [
+        { rank:1, lat:36.352, lng:127.379, area:'대전 서구 둔산동 제1V/S', grade:'미조치', type:'EOCS 인접 굴착', time:'금일 09:30', reason:'가스배관 반경 5m 이내 굴착' },
+        { rank:2, lat:36.347, lng:127.416, area:'대전 대덕구 오정동', grade:'미조치', type:'민원 접수', time:'금일 09:50', reason:'지반 침하 우려 제보' },
+        { rank:3, lat:36.362, lng:127.344, area:'대전 유성구 궁동', grade:'배정중', type:'자체 점검', time:'금일 10:10', reason:'정기 노선 순찰 대상' }
+    ],
+    historicalData: [
+        { grade: 'HIGH', loc: '대전 서구 둔산동', total: '1,245건', ratio: '18.4%', type: '상수도/통신관로', action: '미신고 굴착 대비 집중 순찰 권고' },
+        { grade: 'HIGH', loc: '대전 유성구 궁동', total: '982건', ratio: '15.2%', type: '도로 포장공사', action: '다발 구역으로 관심지역 지정' },
+        { grade: 'MODERATE', loc: '대전 동구 용전동', total: '430건', ratio: '8.1%', type: '건축물 터파기', action: '정기 순찰 시 유관기관 협조' },
+        { grade: 'MODERATE', loc: '대전 중구 은행동', total: '388건', ratio: '6.5%', type: '하수도 보수', action: '일반적인 순찰 유지' }
+    ],
+    excavation: [
+        { id:'EOCS-2608-01', type:'상수도 긴급복구', loc:'대전 서구 둔산대로 100', company:'(주)수자원건설', source:'EOCS 연계', risk:'입회 필수', distance:3, lat:36.3504, lng:127.3845, actionGuide:'현장 입회 감독 배정 요망' },
+        { id:'EOCS-2608-02', type:'통신관로 매설', loc:'대전 유성구 테크노9로', company:'한국통신 인프라', source:'EOCS 연계', risk:'입회 필수', distance:4, lat:36.420, lng:127.390, actionGuide:'현장 입회 감독 배정 요망' },
+        { id:'EOCS-2608-03', type:'도로 포장공사', loc:'대전 중구 중앙로', company:'대전건설', source:'EOCS 연계', risk:'주의', distance:6, lat:36.328, lng:127.425, actionGuide:'안전영향평가서 사전 검토' },
+        { id:'EOCS-2608-04', type:'가로등 유지보수', loc:'대전 대덕구 한밭대로', company:'대덕전기', source:'EOCS 연계', risk:'안전', distance:12, lat:36.347, lng:127.416, actionGuide:'일반 통보 처리 완료' }
+    ],
+    regionCritical: [
+        { id: 'RC-1', area: '대전 서구 둔산동 제1V/S', time: '09:30 접수', factor: 'EOCS 굴착 접수 (반경 3m 이내)', action: '가장 가까운 점검반 출동 요망' },
+        { id: 'RC-2', area: '대전 대덕구 오정동', time: '09:50 접수', factor: '민원 지반침하 징후 제보', action: '현장 확인 후 사진 등록 요망' },
+        { id: 'RC-3', area: '대전 유성구 궁동', time: '10:10 접수', factor: '정기 순찰 누락 구간', action: '일정 확인 후 노선 점검 배정' }
+    ]
+};
+
+// 2. 비동기 Fetch 함수 (API 호출 시뮬레이션)
+async function apiFetch(endpoint) {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if(RAW_DATA[endpoint]) resolve(RAW_DATA[endpoint]);
+            else reject(new Error('Data not found'));
+        }, CONFIG.MOCK_DELAY);
+    });
+}
+
+async function fetchAssignedItems() {
+    return new Promise(resolve => {
+        setTimeout(() => {
+            const data = JSON.parse(sessionStorage.getItem('kgass_assignedItems_demo')) || [
+                { id: 'ASG-2', title: '대전 대덕구 오정동 관로', team: '대전지사 기동순찰1반', contact: '010-1234-5678', reason: '지반 침하 민원 접수 현장 확인', assigner: '상황실', dday: '금일 09:50', status: '현장출동', color: 'var(--primary)', step: 2, score: 0 }
+            ];
+            resolve(data);
+        }, CONFIG.MOCK_DELAY);
+    });
+}
+
+// ==========================================
+// AUTH (토큰 로그인 시뮬레이션)
+// ==========================================
+async function handleLogin(e) {
+    e.preventDefault();
+    const errorMsg = document.getElementById('login-error');
+    const loginBtn = document.getElementById('login-btn');
+    errorMsg.style.display = 'none';
+    
+    loginBtn.innerHTML = '<span class="loading-spinner"></span> 로그인 처리 중...';
+    loginBtn.disabled = true;
+
+    try {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        sessionStorage.setItem('kgass_token', 'mock_jwt_eyJh...');
+        
+        const loginScreen = document.getElementById('login-screen');
+        loginScreen.style.opacity = '0';
+        setTimeout(() => {
+            loginScreen.style.display = 'none';
+            document.getElementById('main-app').style.display = 'flex';
+            initializeApp();
+        }, 500);
+
+    } catch(err) {
+        errorMsg.style.display = 'block';
+        loginBtn.innerHTML = '로그인';
+        loginBtn.disabled = false;
+    }
+}
+
+// ==========================================
+// APP INITIALIZATION (비동기 데이터 바인딩)
+// ==========================================
+let pendingTasksData = [], historicalData = [], excavationData = [], regionCriticalList = [], assignedItems = [];
+
+async function initializeApp() {
+    try {
+        initMainMap();
+
+        const [pData, histData, excData, rcData, assignData] = await Promise.all([
+            apiFetch('pendingTasks'), apiFetch('historicalData'), apiFetch('excavation'), apiFetch('regionCritical'), fetchAssignedItems()
+        ]);
+
+        pendingTasksData = pData;
+        historicalData = histData;
+        excavationData = excData;
+        regionCriticalList = rcData;
+        assignedItems = assignData;
+
+        renderAssignedList();
+        renderAssignmentPage();
+        renderPendingTasks();
+        renderMainExcavation();
+        renderMainEvents();
+        renderExcavationTable(excavationData);
+        renderHistoricalTable('ALL');
+        
+        setMapMarkers(pendingTasksData);
+        syncDashboardCounts();
+
+        showToast('K-GASS 플랫폼 접속 성공. 실시간 데이터가 동기화되었습니다.', 'success');
+        startRealtimeMonitoring();
+
+    } catch(err) {
+        console.error("데이터 초기화 실패:", err);
+        showToast('데이터 통신 중 오류가 발생했습니다.', 'danger');
+    }
+}
+
+function syncDashboardCounts() {
+    const pendingCount = pendingTasksData.length; 
+    const excCount = excavationData.length; 
+
+    if(document.getElementById('card-count-a')) document.getElementById('card-count-a').innerText = pendingCount;
+    if(document.getElementById('total-cnt-a')) document.getElementById('total-cnt-a').innerText = pendingCount;
+
+    if(document.getElementById('exc-card-count')) document.getElementById('exc-card-count').innerText = excCount;
+    if(document.getElementById('excavation-count')) document.getElementById('excavation-count').innerText = excCount + '건';
+    if(document.getElementById('excavation-badge-dashboard')) document.getElementById('excavation-badge-dashboard').innerText = excCount + '건 접수';
+}
+
+// ==========================================
+// DOM / UI Events
+// ==========================================
+document.querySelectorAll('.modal').forEach(modal => {
+    modal.addEventListener('click', event => { if (event.target === modal) modal.classList.remove('show'); });
+});
+
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('mobile-open');
+    document.getElementById('sidebarBackdrop').classList.toggle('show');
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
+        closeRegionRiskPopup(); closeWorkflowDrawer();
+        const chatbox = document.getElementById('chatbox');
+        if (chatbox.classList.contains('show')) toggleChatbot();
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar.classList.contains('mobile-open')) toggleSidebar();
+    }
+});
+
+function toggleChatbot() { 
+    const cb = document.getElementById('chatbox');
+    const toggler = document.querySelector('.chatbot-toggler');
+    cb.classList.toggle('show'); 
+    toggler.setAttribute('aria-expanded', cb.classList.contains('show'));
+}
+
+function submitQuickReply(text) {
+    document.getElementById('chat-input').value = text;
+    sendChatMessage();
+}
+
+function sendChatMessage() {
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim();
+    if(!text) return;
+    const body = document.getElementById('chatbox-body');
+    const indicator = document.getElementById('typing-indicator');
+    
+    body.innerHTML += `<div class="chat-message user">${escapeHtml(text)}</div>`;
+    input.value = '';
+    body.scrollTop = body.scrollHeight; 
+    indicator.style.display = 'block';
+
+    setTimeout(() => {
+        indicator.style.display = 'none';
+        let reply = "문의하신 내용과 관련하여 담당구역 배정 현황 및 EOCS 접수 내역을 확인 중입니다.";
+        let actionBtn = "";
+        const lower = text.toLowerCase();
+        
+        if(lower.includes('가까운') || lower.includes('배정') || lower.includes('인력') || lower.includes('둔산동')) {
+            reply = "대전 서구 둔산동 인근에서 반경 2.1km(차량 7분 거리)에 위치한 '대전지사 기동순찰1조'가 현재 가용 상태입니다. 즉시 현장 출동 지시를 내릴 수 있습니다.";
+            actionBtn = `<div style="margin-top:8px;"><button type="button" class="btn btn-primary" style="font-size:9.5px; padding:5px 10px;" onclick="openWorkflowDrawer({id:'SOP-2608-01', title:'대전 서구 둔산동 제1V/S', grade:'긴급', score:0, step:1, team:'미지정', reason:'인접 현장확인', contact:'확인중', assigner:'BMS/EOCS 수신'})">점검반 배정 패널 열기</button></div>`;
+        } else if(lower.includes('eocs') || lower.includes('굴착') || lower.includes('현황')) {
+            reply = "한국가스안전공사 EOCS 시스템 수신 결과, 오늘 관할구역 내 총 4건의 굴착공사가 신고되었으며, 이 중 대덕대로 및 둔산대로 인근 2건은 반경 5m 이내로 입회가 필수적입니다.";
+            actionBtn = `<div style="margin-top:8px;"><button type="button" class="btn btn-primary" style="font-size:9.5px; padding:5px 10px;" onclick="switchTab('view-excavation', document.querySelectorAll('.nav-item')[1], 'EOCS 굴착 연계', '한국가스안전공사 접수 현황 모니터링')">전체 접수 목록 보기</button></div>`;
+        } else if(lower.includes('대기') || lower.includes('미조치')) {
+            reply = "현재 현장 출동을 위해 점검원 배정이 필요한 미조치 상태는 총 3건입니다.";
+            actionBtn = `<div style="margin-top:8px;"><button type="button" class="btn btn-primary" style="font-size:9.5px; padding:5px 10px;" onclick="openRegionRiskPopup()">대기 목록 확인하기</button></div>`;
+        }
+        body.innerHTML += `<div class="chat-message bot">${reply}${actionBtn}</div>`;
+        body.scrollTop = body.scrollHeight;
+    }, 1200); 
+}
+function escapeHtml(string) { return string.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"); }
+
+// ==========================================
+// RENDERING FUNCTIONS
+// ==========================================
+function saveAssignedItems() {
+    sessionStorage.setItem('kgass_assignedItems_demo', JSON.stringify(assignedItems));
+    renderAssignedList(); 
+    renderAssignmentPage();
+}
+
+function renderAssignedList() {
+    const container = document.getElementById('assigned-list');
+    const badge = document.getElementById('assigned-badge-count');
+    if (!container) return;
+    badge.innerText = `${assignedItems.length}건 진행중`;
+    if(assignedItems.length === 0) {
+        container.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted); font-size:9.5px;">스케줄에 배정된 안전조치 건이 없습니다.</div>`; return;
+    }
+    container.innerHTML = assignedItems.map(item => `
+        <div tabindex="0" class="compact-item" onclick="openWorkflowDrawer({id:'${item.id}', title:'${item.title}', grade:'일반', score:${item.score}, step:${item.step}, team:'${item.team}', dday:'${item.dday}', reason:'${item.reason}', contact:'${item.contact}', assigner:'${item.assigner}'})">
+            <div class="compact-info"><b>${item.title}</b><span>${item.team} (${item.dday} 접수)</span></div>
+            <div class="compact-value"><strong style="color:${item.color}">${item.status}</strong><small>SOP 통제 열기</small></div>
+        </div>
+    `).join('');
+}
+
+let currentAssignmentFilter = 'ALL';
+function filterAssignmentTable(status, btnElement) {
+    document.querySelectorAll('#assign-filter-tabs .filter-btn').forEach(btn => btn.classList.remove('active'));
+    btnElement.classList.add('active');
+    renderAssignmentPage(status);
+}
+
+function renderAssignmentPage(filterStatus = currentAssignmentFilter) {
+    currentAssignmentFilter = filterStatus;
+    const total = assignedItems.length;
+    const pending = assignedItems.filter(i => i.status.includes('미조치') || i.status.includes('배정')).length;
+    const done = assignedItems.filter(i => i.status.includes('종결완료')).length;
+    const progress = total - pending - done;
+    
+    if(document.getElementById('assign-cnt-total')) document.getElementById('assign-cnt-total').innerText = total;
+    if(document.getElementById('assign-cnt-pending')) document.getElementById('assign-cnt-pending').innerText = pending;
+    if(document.getElementById('assign-cnt-progress')) document.getElementById('assign-cnt-progress').innerText = progress;
+    if(document.getElementById('assign-cnt-done')) document.getElementById('assign-cnt-done').innerText = done;
+
+    let data = assignedItems;
+    if(filterStatus === 'PENDING') data = assignedItems.filter(i => i.status.includes('미조치') || i.status.includes('배정'));
+    else if(filterStatus === 'PROGRESS') data = assignedItems.filter(i => !i.status.includes('미조치') && !i.status.includes('배정') && !i.status.includes('종결완료'));
+    else if(filterStatus === 'DONE') data = assignedItems.filter(i => i.status.includes('종결완료'));
+
+    const tbody = document.getElementById('assignment-table-body');
+    if(!tbody) return;
+    if(data.length === 0) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:40px; color:var(--muted);">조회된 SOP 통제 항목이 없습니다.</td></tr>`; return; }
+    tbody.innerHTML = data.map(item => {
+        let badgeClass = item.status.includes('종결완료') ? 'badge-safe' : (item.step < 2 ? 'badge-a' : 'badge-b');
+        return `
+            <tr style="cursor:pointer;" onclick="openWorkflowDrawer({id:'${item.id}', title:'${item.title}', grade:'일반', score:${item.score}, step:${item.step}, team:'${item.team}', dday:'${item.dday}', reason:'${item.reason}', contact:'${item.contact}', assigner:'${item.assigner}'})">
+                <td><strong>${item.id}</strong></td>
+                <td><b>${item.title}</b></td>
+                <td>${item.team}<br><span style="color:var(--muted); font-size:8.5px;">Tel: ${item.contact}</span></td>
+                <td><strong style="color:var(--text);">${item.dday}</strong></td>
+                <td>${item.reason}<br><span style="color:var(--muted); font-size:8.5px;">배정처: ${item.assigner}</span></td>
+                <td><span class="badge ${badgeClass}">${item.status}</span></td>
+                <td><button type="button" class="btn btn-primary" style="padding:5px 10px; font-size:9.5px;">내용 확인</button></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderHistoricalTable(filterGrade = 'ALL'){
+    let data = filterGrade !== 'ALL' ? historicalData.filter(d => d.grade === filterGrade) : [...historicalData];
+    const tbody = document.getElementById('historical-table-body');
+    if(data.length === 0) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--muted);">조회된 통계 데이터가 없습니다.</td></tr>`; return; }
+    tbody.innerHTML = data.map(item => {
+        let badgeClass = item.grade === 'HIGH' ? 'badge-a' : 'badge-b';
+        return `
+            <tr>
+                <td><span class="badge ${badgeClass}">${item.grade} 구역</span></td><td><b>${item.loc}</b></td>
+                <td><strong>${item.total}</strong></td>
+                <td><strong style="color:var(--red);">${item.ratio}</strong></td>
+                <td>${item.type}</td>
+                <td><span style="font-weight:600;">${item.action}</span></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function filterHistoricalTable(grade, btn) {
+    document.querySelectorAll('#view-history .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderHistoricalTable(grade);
+}
+
+function renderPendingTasks(){
+    document.getElementById('priority-list').innerHTML = pendingTasksData.map(item => {
+        let currentTeam = item.team || '미지정';
+        let teamText = item.team ? currentTeam : '담당자 지정 및 출동 요망';
+        let btnColor = item.team ? 'var(--secondary)' : 'var(--red)';
+        return `
+            <div tabindex="0" class="priority-item" onclick="openWorkflowDrawer({id:'TASK-${item.rank}', title:'${item.area}', grade:'미조치', score:0, step:${item.team ? 2 : 1}, team:'${currentTeam}', reason:'${item.reason}', contact:'대기중', assigner:'내부망 접수', dday:'${item.time}'})">
+                <div class="rank">${item.rank}</div>
+                <div class="priority-info"><b>${item.area}</b><span>${item.time} | ${item.type}<br>사유: ${item.reason}</span></div>
+                <div class="score"><b style="color:${btnColor}">${item.grade}</b><span style="color:var(--text); font-weight:${item.team ? '700' : '400'}">${teamText}</span></div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderMainExcavation(){
+    document.getElementById('main-excavation-list').innerHTML = excavationData.map(item => {
+        const isCritical = item.distance <= 5;
+        const color = isCritical ? 'var(--red)' : 'var(--orange)';
+        let currentTeam = item.team || '현장 점검반 미지정';
+        return `
+            <div tabindex="0" class="compact-item" onclick="openWorkflowDrawer({id:'${item.id}', title:'${item.loc}', grade:'긴급', score:0, step:${item.team ? 2 : 1}, team:'${currentTeam}', reason:'EOCS 접수 (${item.type})', contact:'010-0000-0000', assigner:'한국가스안전공사 연계'})">
+                <div class="compact-info"><b>${item.loc}</b><span>${item.type} (이격거리 ${item.distance}m)</span></div>
+                <div class="compact-value"><strong style="color:${color}">${item.actionGuide}</strong><small>${item.team ? currentTeam + ' 배정됨' : 'SOP 배정 열기'}</small></div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderMainEvents(){
+    const events = [
+        { title:'현장 확인(입회) 필요 알림', location:'대전 서구 둔산동 제1V/S', detail:'EOCS 신고 위치가 관로 반경 5m 이내입니다.', step: 0, stepName: '배정대기', color:'var(--red)' }
+    ];
+    document.getElementById('main-event-list').innerHTML = events.map(event => `
+        <div tabindex="0" class="compact-item" onclick="openWorkflowDrawer({id:'EV-ALRM-${event.location}', title:'${event.location}', grade:'긴급', score:0, step:${event.step}, team:'기동순찰조', reason:'${event.title}', contact:'상황실 대기', assigner:'시스템 알람'})">
+            <div class="compact-info"><b>${event.title}</b><span>${event.location} · ${event.detail}</span></div>
+            <div class="compact-value"><strong style="color:${event.color}">(${event.stepName})</strong><small>클릭하여 담당자 배정</small></div>
+        </div>
+    `).join('');
+}
+
+function renderExcavationTable(data){
+    document.getElementById('api-excavation-table').innerHTML = data.map(item => {
+        let riskLevel = item.distance <= 5 ? '입회 필수' : item.distance <= 10 ? '주의 요망' : '일반 통보';
+        let badgeClass = item.distance <= 5 ? 'badge-a' : item.distance <= 10 ? 'badge-b' : 'badge-safe';
+        return `
+            <tr style="cursor:pointer;" onclick="openWorkflowDrawer({id:'${item.id}', title:'${item.loc}', grade:'${riskLevel}', score:${item.distance}, step:0, team:'지사 점검반', reason:'${item.type} EOCS 접수', contact:'미확인', assigner:'상황실'})">
+                <td><strong>${item.id}</strong></td><td>${item.type}</td><td><b>${item.loc}</b></td><td>${item.company}</td><td><span class="badge ${badgeClass}">${riskLevel} (이격 ${item.distance}m)</span></td><td><span style="font-weight:600; color:var(--text);">${item.actionGuide}</span></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function openRegionRiskPopup() { document.getElementById('regionRiskModal').classList.add('show'); renderRegionRiskPopupList(); }
+function closeRegionRiskPopup() { document.getElementById('regionRiskModal').classList.remove('show'); }
+
+function renderRegionRiskPopupList() {
+    document.getElementById('region-risk-popup-list').innerHTML = regionCriticalList.map((item, index) => {
+        let currentTeam = item.team || '미지정';
+        let btnText = item.team ? '출동중' : '빠른 배정';
+        let btnClass = item.team ? 'btn' : 'btn btn-primary';
+        return `
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:#F8FAFC; border:1px solid var(--line); border-radius:8px; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:28px; height:28px; background:var(--red-light); color:var(--red); font-weight:900; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:11px;">#${index + 1}</div>
+                <div><b style="font-size:12px; display:block;">${item.area}</b><span style="font-size:9.5px; color:var(--muted);">요인: ${item.factor} | 권고조치: ${item.action}</span></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="color:var(--text); font-size:11px; margin-right:8px; font-weight:600;">${item.time}</span>
+                <button type="button" class="${btnClass}" style="padding:6px 10px; font-size:9.5px;" onclick="openWorkflowDrawer({id:'RC-${index}', title:'${item.area}', grade:'일반', score:0, step:${item.team ? 2 : 1}, team:'${currentTeam}', reason:'${item.factor}', contact:'지사 미지정', assigner:'상황실'})">${btnText}</button>
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+function switchTab(viewId, button, title, subtitle){
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.classList.remove('active');
+        item.setAttribute('aria-expanded', 'false');
+    });
+    if(button) {
+        button.classList.add('active');
+        button.setAttribute('aria-expanded', 'true');
+    }
+    document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
+    const target = document.getElementById(viewId);
+    if(target) target.classList.add('active');
+    document.getElementById('page-title').innerText = title;
+    document.getElementById('page-subtitle').innerText = subtitle;
+    document.getElementById('sidebar').classList.remove('mobile-open');
+    document.getElementById('sidebarBackdrop').classList.remove('show');
+    if(typeof map !== 'undefined'){ setTimeout(() => map.invalidateSize(), 200); }
+}
+
+function showToast(message, type = 'success'){
+    const container = document.getElementById('toast-container');
+    if(container.childElementCount > 3) container.removeChild(container.firstChild);
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`; 
+    toast.innerText = message;
+    container.appendChild(toast);
+    
+    void toast.offsetWidth;
+    toast.classList.add('show');
+
+    setTimeout(() => { 
+        toast.classList.remove('show'); 
+        setTimeout(() => toast.remove(), 300); 
+    }, 3500);
+}
+
+// ==========================================
+// MAP & WORKFLOW LOGIC
+// ==========================================
+const markerLayers = {};
+let map;
+let routeLine = null;
+let inspectorMarkers = {};
+let heatLayer, kogasLayer;
+
+const mapInspectors = [
+    { id: 'I-1', name: '대전지사 기동순찰1조', lat: 36.345, lng: 127.382, status: '가용 (차량대기)', color: '#10B981', dist:'7분 소요 (2.1km)' }, 
+    { id: 'I-2', name: '대전지사 현장입회반', lat: 36.358, lng: 127.365, status: '근접 (순찰중)', color: '#F59E0B', dist:'14분 소요 (4.5km)' }, 
+    { id: 'I-3', name: '대전지사 기동보수팀', lat: 36.340, lng: 127.410, status: '타 현장 점검중', color: '#008CC9', dist:'출동 불가 (40분 초과)' } 
+];
+
+function initMainMap() {
+    if(!document.getElementById('map') || map) return;
+    map = L.map('map', {zoomControl:true, attributionControl:false}).setView([36.3504, 127.3845], 14);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+    window.wktLayer = L.polygon([ [36.353, 127.378], [36.354, 127.382], [36.350, 127.380] ], {color: '#F59E0B', weight: 2, fillColor: '#F59E0B', fillOpacity: 0.4}).bindPopup("<b style='font-size:11px;'>EOCS 인허가 반경 (접수위치)</b>").addTo(map);
+    window.lifLayer = L.circle([36.352, 127.379], { radius: 400, color: '#14B8D4', weight: 2, fillColor: '#14B8D4', fillOpacity: 0.2 }).bindPopup("<b style='font-size:11px;'>인구밀집 시설(LIF 연계)</b>");
+
+    heatLayer = L.layerGroup([
+        L.circle([36.352, 127.379], { radius: 1200, color: 'transparent', fillColor: '#DC2626', fillOpacity: 0.15 }),
+        L.circle([36.347, 127.416], { radius: 1000, color: 'transparent', fillColor: '#F59E0B', fillOpacity: 0.15 })
+    ]);
+
+    kogasLayer = L.layerGroup([
+        L.marker([36.355, 127.380], {icon: L.divIcon({html: `<div style="background:#073B66; color:#fff; width:28px; height:24px; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:bold; border:1px solid #fff;">V/S</div>`, className: '', iconSize: [28,24], iconAnchor:[14,12]})}).bindPopup("둔산 제1 밸브스테이션(V/S)"),
+    ]).addTo(map);
+
+    mapInspectors.forEach(ins => {
+        const icon = L.divIcon({
+            html: `<div style="background:${ins.color}; color:#fff; width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.3); font-size:11px;">🚗</div>`,
+            className: '', iconSize: [26, 26], iconAnchor: [13, 13]
+        });
+        const marker = L.marker([ins.lat, ins.lng], {icon: icon}).addTo(map)
+            .bindPopup(`<b>${ins.name}</b><br>상태: <span style="color:${ins.color}">${ins.status}</span>`);
+        inspectorMarkers[ins.id] = { marker: marker, data: ins };
+    });
+}
+
+function setMapMarkers(pData) {
+    if(!map) return;
+    pData.forEach(item => {
+        const color = '#DC2626';
+        const marker = L.circleMarker([item.lat, item.lng], { radius: 12, color:'#fff', weight:2, fillColor:color, fillOpacity:.8 }).addTo(map).bindPopup(`
+            <b style="font-size:12px">${item.area}</b><br><span style="color:${color}">접수 대기 중</span>
+        `);
+        markerLayers[item.id || item.rank] = marker;
+    });
+}
+
+function toggleMapLayer(layerName, btn) {
+    btn.classList.toggle('active');
+    const isActive = btn.classList.contains('active');
+    if (layerName === 'heat') { isActive ? map.addLayer(heatLayer) : map.removeLayer(heatLayer); }
+    else if (layerName === 'kogas') { isActive ? map.addLayer(kogasLayer) : map.removeLayer(kogasLayer); }
+    else if (layerName === 'wkt') { isActive ? map.addLayer(window.wktLayer) : map.removeLayer(window.wktLayer); }
+    else if (layerName === 'lif') { isActive ? map.addLayer(window.lifLayer) : map.removeLayer(window.lifLayer); }
+}
+
+function moveToMap(lat, lng, score = null){
+    switchTab('view-dashboard', document.querySelectorAll('.nav-item')[0], '통합 대시보드', '현장 대응 요약 및 빠른 배정');
+    map.flyTo([lat, lng], 15, { animate: true, duration: 1.5 });
+}
+
+// ==========================================
+// DRAWER SOP LOGIC
+// ==========================================
+const stepNames = ['미조치(접수)', '담당자배정', '현장출동', '안전조치중', '결과보고', '종결완료'];
+let currentWorkflowState = { id: '', title: '', step: 0, team: '' };
+let selectedInspectorId = 'I-1';
+let drawerMiniMap, drawerHazardMarker, drawerRouteLine, drawerInspectorMarker;
+let targetLocation = {lat: 36.352, lng: 127.379};
+
+function initDrawerMap() {
+    if(!drawerMiniMap && document.getElementById('drawer-mini-map')) {
+        drawerMiniMap = L.map('drawer-mini-map', {zoomControl: false, attributionControl:false, dragging:false, scrollWheelZoom:false}).setView([targetLocation.lat, targetLocation.lng], 14);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(drawerMiniMap);
+        drawerHazardMarker = L.circleMarker([targetLocation.lat, targetLocation.lng], { radius: 10, color:'#fff', weight:2, fillColor:'#DC2626', fillOpacity:.8 }).addTo(drawerMiniMap);
+    }
+}
+
+function openWorkflowDrawer(data){
+    currentWorkflowState = data;
+    const locName = data.title || '대전 서구 둔산동';
+    document.getElementById('drawer-title').innerText = locName;
+    document.getElementById('drawer-team').innerText = data.team || '미지정';
+    document.getElementById('drawer-dday').innerText = data.dday || '금일 신규 접수건';
+    document.getElementById('drawer-reason').innerText = data.reason || '현장 점검 요망';
+    document.getElementById('drawer-contact').innerText = data.contact ? `${data.contact}` : '부서 연락처 확인 중';
+    
+    const targetItem = pendingTasksData.find(d => d.area.includes(locName)) || excavationData.find(d => d.loc.includes(locName));
+    if(targetItem) {
+        targetLocation.lat = targetItem.lat;
+        targetLocation.lng = targetItem.lng;
+    }
+
+    initDrawerMap();
+    if(drawerMiniMap) {
+        drawerMiniMap.setView([targetLocation.lat, targetLocation.lng], 14);
+        if(drawerHazardMarker) drawerHazardMarker.setLatLng([targetLocation.lat, targetLocation.lng]);
+        if(drawerRouteLine) drawerMiniMap.removeLayer(drawerRouteLine);
+        if(drawerInspectorMarker) drawerMiniMap.removeLayer(drawerInspectorMarker);
+        setTimeout(() => drawerMiniMap.invalidateSize(), 300);
+    }
+
+    setWorkflowStep(data.step !== undefined ? data.step : 1, false);
+    renderInspectorRecommendations();
+    document.getElementById('workflowDrawer').classList.add('show');
+}
+
+function selectInspector(el, id) {
+    document.querySelectorAll('.recommend-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedInspectorId = id;
+    drawMiniMapRoute(id);
+
+    const ins = mapInspectors.find(i => i.id === id);
+    if(ins) {
+        const teamEl = document.getElementById('drawer-team');
+        teamEl.innerText = ins.name + ' (배정예정)';
+        teamEl.style.color = 'var(--secondary)';
+
+        if(currentWorkflowState.step < 1) {
+            setWorkflowStep(1, false);
+        }
+    }
+}
+
+function renderInspectorRecommendations() {
+    const listHtml = mapInspectors.map((ins, idx) => {
+        const isActive = idx === 0 ? 'active' : '';
+        if(idx === 0) selectedInspectorId = ins.id;
+        const disabledStyle = ins.id === 'I-3' ? 'opacity:0.6; cursor:not-allowed;' : '';
+        const color = ins.id === 'I-1' ? 'var(--green)' : (ins.id === 'I-2' ? 'var(--orange)' : 'var(--red)');
+        return `
+            <div class="recommend-card ${isActive}" style="${disabledStyle}" onclick="if('${ins.id}'!=='I-3') selectInspector(this, '${ins.id}')">
+                <b>${ins.name}</b> <span style="color:${color}">${ins.status}</span>
+                <small>GPS 분석 결과: 도착까지 ${ins.dist} 예상</small>
+            </div>
+        `;
+    }).join('');
+    document.getElementById('drawer-inspector-list').innerHTML = listHtml;
+    drawMiniMapRoute(selectedInspectorId);
+
+    const ins = mapInspectors.find(i => i.id === selectedInspectorId);
+    const teamEl = document.getElementById('drawer-team');
+    if(ins && (!currentWorkflowState.team || currentWorkflowState.team === '미지정')) {
+        teamEl.innerText = ins.name + ' (최단거리 인력 추천)';
+        teamEl.style.color = 'var(--muted)';
+    } else {
+        teamEl.innerText = currentWorkflowState.team;
+        teamEl.style.color = 'var(--text)';
+    }
+}
+
+function drawMiniMapRoute(id) {
+    if(!drawerMiniMap) return;
+    const ins = mapInspectors.find(i => i.id === id);
+    if(ins) {
+        if(drawerRouteLine) drawerMiniMap.removeLayer(drawerRouteLine);
+        if(drawerInspectorMarker) drawerMiniMap.removeLayer(drawerInspectorMarker);
+        drawerRouteLine = L.polyline([ [ins.lat, ins.lng], [targetLocation.lat, targetLocation.lng] ], { color: 'var(--secondary)', weight: 3, dashArray: '5, 5' }).addTo(drawerMiniMap);
+        const icon = L.divIcon({ html: `<div style="background:${ins.color}; color:#fff; width:18px; height:18px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,0.3);"></div>`, className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
+        drawerInspectorMarker = L.marker([ins.lat, ins.lng], {icon: icon}).addTo(drawerMiniMap);
+        drawerMiniMap.fitBounds(drawerRouteLine.getBounds(), { padding: [20, 20], animate: true });
+    }
+}
+
+function closeWorkflowDrawer(){ document.getElementById('workflowDrawer').classList.remove('show'); }
+
+function setWorkflowStep(stepIndex, notify = true){
+    currentWorkflowState.step = stepIndex;
+    const pills = document.querySelectorAll('.workflow-stepper .step-pill');
+    pills.forEach((pill, idx) => {
+        pill.className = 'step-pill';
+        if(idx < stepIndex) pill.classList.add('done');
+        else if(idx === stepIndex) pill.classList.add('active');
+    });
+    const badge = document.getElementById('drawer-status-badge');
+    badge.innerText = stepNames[stepIndex];
+    badge.className = stepIndex === 5 ? 'badge badge-safe' : (stepIndex >= 3 ? 'badge badge-b' : 'badge badge-a');
+
+    if(currentWorkflowState.id) {
+        const itemIndex = assignedItems.findIndex(i => i.id === currentWorkflowState.id);
+        if(itemIndex > -1) {
+            assignedItems[itemIndex].step = stepIndex;
+            assignedItems[itemIndex].status = stepNames[stepIndex];
+            assignedItems[itemIndex].color = stepIndex === 5 ? 'var(--green)' : 'var(--secondary)';
+            saveAssignedItems();
+        }
+    }
+    
+    if(stepIndex === 5) {
+        if(routeLine && map) map.removeLayer(routeLine);
+        const insObj = inspectorMarkers[selectedInspectorId];
+        if(insObj && insObj.marker) {
+            const newIcon = L.divIcon({ html: `<div style="background:var(--green); color:#fff; width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.3); font-size:11px;">✅</div>`, className: '', iconSize: [26, 26], iconAnchor: [13, 13] });
+            insObj.marker.setIcon(newIcon);
+            insObj.marker.setPopupContent(`<b>${insObj.data.name}</b><br><span style="color:var(--green); font-weight:bold;">점검 종결 완료</span>`);
+        }
+    }
+
+    if(notify) { showToast(`SOP 통제 단계가 [${stepNames[stepIndex]}] (으)로 업데이트 되었습니다.`, 'success'); }
+}
+
+function syncGlobalData(loc, id, team) {
+    pendingTasksData.forEach(d => { if(d.area.includes(loc)) { d.team = team; d.grade = '배정중'; }});
+    excavationData.forEach(d => { if(d.loc.includes(loc) || d.id === id) d.team = team; });
+    regionCriticalList.forEach(d => { if(d.area.includes(loc)) d.team = team; });
+
+    renderPendingTasks();
+    renderMainExcavation();
+    
+    if(document.getElementById('regionRiskModal').classList.contains('show')) {
+        renderRegionRiskPopupList();
+    }
+}
+
+function assignConfirmed() {
+    const inspectorInfo = inspectorMarkers[selectedInspectorId];
+    if(!inspectorInfo) return;
+
+    const teamName = inspectorInfo.data.name;
+    const inspectorLat = inspectorInfo.data.lat;
+    const inspectorLng = inspectorInfo.data.lng;
+
+    const list = document.getElementById('drawer-memo-list');
+    const timeStr = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+    list.prepend(Object.assign(document.createElement('div'), {
+        className: 'memo-item',
+        innerHTML: `<div class="memo-meta"><b>통합관제센터(상황실)</b><span>${timeStr}</span></div>${teamName} 현장 긴급 출동 지시 발령. 점검원 전용 앱으로 위치 및 정보 전송 완료.`
+    }));
+
+    document.getElementById('drawer-team').innerText = teamName;
+    document.getElementById('drawer-team').style.color = 'var(--text)';
+    setWorkflowStep(2, false);
+    currentWorkflowState.team = teamName;
+
+    assignInspection(currentWorkflowState.score || 0, currentWorkflowState.title, teamName, currentWorkflowState.id);
+    
+    syncGlobalData(currentWorkflowState.title, currentWorkflowState.id, teamName);
+
+    closeWorkflowDrawer();
+    showToast(`선택한 가용 점검조 [${teamName}] 에 현장 배정이 확정되었습니다.`, 'success');
+
+    if (map && targetLocation) {
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline([ [inspectorLat, inspectorLng], [targetLocation.lat, targetLocation.lng] ], { color: 'var(--secondary)', weight: 4, dashArray: '8, 8', opacity: 0.8 }).addTo(map);
+        const newIcon = L.divIcon({ html: `<div style="background:var(--secondary); color:#fff; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #fff; animation: pulseGlow 1.5s infinite; font-size:13px;">🚨</div>`, className: '', iconSize: [30, 30], iconAnchor: [15, 15] });
+        inspectorInfo.marker.setIcon(newIcon);
+        inspectorInfo.marker.setPopupContent(`<b>${teamName}</b><br><span style="color:var(--secondary); font-weight:bold;">🚨 출동 기동 중</span>`);
+        inspectorInfo.marker.openPopup();
+        map.fitBounds(routeLine.getBounds(), { padding: [60, 60], animate: true, duration: 1.5 });
+    }
+}
+
+function assignInspection(score, loc, team, id){
+    const existing = assignedItems.find(i => i.id === id || i.title.includes(loc));
+    if(!existing) {
+        assignedItems.unshift({ 
+            id: id || ('SOP-2608-' + Math.floor(Math.random()*9000+1000)), title: `${loc}`, team: team, 
+            contact: '010-0000-0000', reason: `EOCS 굴착 접수 관련 현장 확인`, 
+            assigner: '통합 관리자', dday: '금일 접수', status: '현장출동', color: 'var(--secondary)', step: 2, score: score 
+        });
+    } else {
+        existing.team = team;
+        existing.step = 2;
+        existing.status = '현장출동';
+        existing.color = 'var(--secondary)';
+    }
+    saveAssignedItems();
+}
+
+function addWorkflowMemo(){
+    const input = document.getElementById('memo-input');
+    const text = input.value.trim();
+    if(!text) return;
+    const list = document.getElementById('drawer-memo-list');
+    const timeStr = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+    const item = document.createElement('div');
+    item.className = 'memo-item';
+    item.innerHTML = `<div class="memo-meta"><b>통제 관리자</b><span>${timeStr}</span></div>${escapeHtml(text)}`;
+    list.prepend(item);
+    input.value = '';
+    showToast('사진/메모 등 현장 기록이 실시간으로 ERP망에 공유되었습니다.', 'success');
+}
+
+function saveWorkflowChanges(){
+    showToast(`조치(SOP) 워크플로우 상태가 지사 서버 및 앱으로 동기화되었습니다.`, 'success');
+    closeWorkflowDrawer();
+}
+
+function closeModal(){ document.getElementById('reportModal').classList.remove('show'); }
+
+async function syncAllData(){
+    const btn = document.querySelector('.api-refresh');
+    btn.style.transform = 'rotate(180deg)';
+    
+    document.getElementById('status-excavation').innerHTML = '<span class="loading-spinner" style="width:12px;height:12px;"></span> 수신 중';
+    document.getElementById('api-status-badge').innerText = '데이터 갱신중';
+    document.getElementById('api-status-badge').className = 'badge badge-b';
+
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    document.getElementById('status-excavation').innerText = '가스안전공사 EOCS 수신 정상'; 
+    document.getElementById('status-excavation').style.color = 'var(--green)';
+    document.getElementById('api-status-badge').innerText = '실시간 연동중';
+    document.getElementById('api-status-badge').className = 'badge badge-safe';
+    
+    const timeStr = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('dashboard-time').innerText = timeStr;
+    document.getElementById('last-sync-time').innerText = `최종 갱신 ${timeStr}`;
+    btn.style.transform = 'rotate(0deg)';
+    showToast('ERP 망 및 EOCS 데이터가 성공적으로 통합 동기화되었습니다.', 'success');
+}
+
+function startRealtimeMonitoring() {
+    setInterval(() => {
+        document.getElementById('ping-weather').innerText = Math.floor(Math.random() * 20 + 30) + 'ms';
+        document.getElementById('ping-excavation').innerText = Math.floor(Math.random() * 40 + 40) + 'ms';
+        document.getElementById('ping-spatial').innerText = Math.floor(Math.random() * 10 + 15) + 'ms';
+        let freshness = (98 + Math.random() * 1.5).toFixed(1);
+        if(document.getElementById('kpi-data-freshness')){
+            document.getElementById('kpi-data-freshness').innerText = freshness + '%';
+            document.getElementById('kpi-data-bar').style.width = freshness + '%';
+        }
+    }, 3000);
+}
+
+</script>
+</body>
+</html>
